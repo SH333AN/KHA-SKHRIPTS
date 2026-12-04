@@ -1,0 +1,95 @@
+{
+  "TabTitle": "KHA Scripts",
+  "Panels": [
+    {
+      "Title": "KHA Sequence",
+      "Buttons": [
+        {
+          "Label": "KHA SEQUENCE BUILDER",
+          "Command": "KHASEQUENCEBUILDER",
+          "Tooltip": "Build a KHA Sequence",
+          "Icon": "KHASequenceBuilder2_32.png"
+        },
+        {
+          "Label": "RUN KHA SEQUENCE",
+          "Command": "KHASEQUENCE",
+          //"Large": false,
+          "SlideOut": false,
+          "Tooltip": "Load a KHA Sequence",
+          "Icon": "RunKHASequence2_32.png"
+        }
+      ]
+    },
+    {
+      "Title": "PAPER SPACE",
+      "Buttons": [
+        {
+          "Label": "R/W Label",
+          "Command": "RWLABELSETTINGS",
+          "Tooltip": "Label Right-Of-Way, Center Lines, and Edge of Pavement",
+          "Icon": "rwlabel_32.png"
+        },
+        {
+          "Label": "Auto Dim",
+          "Command": "RWEOPSETTINGS",
+          "Tooltip": "Dimension Right-Of-Way, Center Lines, and Edge of Pavement",
+          "Icon": "autodim_32.png"
+        },
+        {
+          "Label": "Text Flip",
+          "Command": "TEXTFLIPSETTINGS",
+          "Tooltip": "Fix upside-down / wrong-way text in paper space",
+          "Icon": "textflip_32.png"
+        }
+      ]
+    },
+    
+    {
+      "Title": "BASEMAPPING",
+      "Buttons": [
+        {
+          "Label": "Parcel #",
+          "Command": "PARCELNUMSETTINGS",
+          "Tooltip": "Label parcel MPolygons with house numbers or addresses",
+          "Icon": "parcelnum_32.png"
+        },
+        {
+          "Label": "Service Addresses",
+          "Command": "SERVADDRSETTINGS",
+          "Tooltip": "Match service addresses and hatch parcels",
+          "Icon": "servaddr_32.png"
+        },
+        //{
+        //  "Label": "Service Address Settings",
+        //  "Command": "SERVADDRSETTINGS",
+        //"Large": false,
+        //  "SlideOut": true
+        //}
+      ]
+    },
+    
+    {
+      "Title": "MISC",
+      "Buttons": [
+        {
+          "Label": "KeyVP",
+          "Command": "KEYVPSETTINGS",
+          "Icon": "KeyVP_16.png",
+          "Large": false
+        },
+        {
+          "Label": "Text Flip",
+          "Command": "TEXTFLIPSETTINGS",
+          "Icon": "textflip_16.png",
+          "Large": false
+        },
+        {
+          "Label": "Curve Fit",
+          "Command": "CURVEFITSETTINGS",
+          "Icon": "curvefit_16.png",
+          "Large": false
+        }
+      ]
+    }
+  ]
+}
