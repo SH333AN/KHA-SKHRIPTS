@@ -1,37 +1,37 @@
 {
-  "TabTitle": "KHA Scripts",
+  "TabTitle": "KHA-SKHRIPTS",
   "Panels": [
     {
-      "Title": "KHA Sequence",
+      "Title": "KHA SEQUENCE",
       "Buttons": [
         {
           "Label": "KHA SEQUENCE BUILDER",
           "Command": "KHASEQUENCEBUILDER",
           "Tooltip": "Build a KHA Sequence",
           "Icon": "KHASequenceBuilder2_32.png"
-        },
-        {
-          "Label": "RUN KHA SEQUENCE",
-          "Command": "KHASEQUENCE",
-          //"Large": false,
-          "SlideOut": false,
-          "Tooltip": "Load a KHA Sequence",
-          "Icon": "RunKHASequence2_32.png"
         }
+        //{
+        //  "Label": "RUN KHA SEQUENCE",
+        //  "Command": "KHASEQUENCE",
+          //"Large": false,
+        //  "SlideOut": false,
+        //  "Tooltip": "Load a KHA Sequence",
+        //  "Icon": "RunKHASequence2_32.png"
+        //}
       ]
     },
     {
       "Title": "PAPER SPACE",
       "Buttons": [
         {
-          "Label": "R/W Label",
-          "Command": "RWLABELSETTINGS",
+          "Label": "Auto Label",
+          "Command": "AUTOLABELSETTINGS",
           "Tooltip": "Label Right-Of-Way, Center Lines, and Edge of Pavement",
-          "Icon": "rwlabel_32.png"
+          "Icon": "autolabel_32.png"
         },
         {
           "Label": "Auto Dim",
-          "Command": "RWEOPSETTINGS",
+          "Command": "AUTODIMENSIONSETTINGS",
           "Tooltip": "Dimension Right-Of-Way, Center Lines, and Edge of Pavement",
           "Icon": "autodim_32.png"
         },
@@ -40,6 +40,12 @@
           "Command": "TEXTFLIPSETTINGS",
           "Tooltip": "Fix upside-down / wrong-way text in paper space",
           "Icon": "textflip_32.png"
+        },
+        {
+          "Label": "KeyVP",
+          "Command": "KEYVPSETTINGS",
+          "Tooltip": "Key sheet viewport outlines",
+          "Icon": "KeyVP_32.png"
         }
       ]
     },
@@ -59,6 +65,24 @@
           "Tooltip": "Match service addresses and hatch parcels",
           "Icon": "servaddr_32.png"
         },
+        {
+          "Label": "Service Address Tables",
+          "Command": "SERVADDRTABLESETTINGS",
+          "Tooltip": "Create service address list tables and sheets from an Excel workbook",
+          "Icon": "servaddrtable_32.png"
+        },
+        {
+          "Label": "Sort Utility Sizes",
+          "Command": "SORTUTILSIZESETTINGS",
+          "Tooltip": "Sort utility lines into size layers (e.g. V-WATR-PIPE-8IN) from their Object Data diameter",
+          "Icon": "sortutilsize_32.png"
+        },
+        {
+          "Label": "Curve Fit",
+          "Command": "CURVEFITSETTINGS",
+          "Tooltip": "Replace clustered polyline vertices with arc segments (and thin out straight runs)",
+          "Icon": "curvefit_32.png"
+        }
         //{
         //  "Label": "Service Address Settings",
         //  "Command": "SERVADDRSETTINGS",
@@ -67,27 +91,39 @@
         //}
       ]
     },
-    
+
     {
-      "Title": "MISC",
+      "Title": "PROFILES",
       "Buttons": [
         {
-          "Label": "KeyVP",
-          "Command": "KEYVPSETTINGS",
-          "Icon": "KeyVP_16.png",
-          "Large": false
+          "Label": "EG Profiles",
+          "Command": "EGPROFILESSETTINGS",
+          "Tooltip": "Create existing ground (EG) surface profiles for gas main alignments",
+          "Icon": "egprofiles_32.png"
         },
         {
-          "Label": "Text Flip",
-          "Command": "TEXTFLIPSETTINGS",
-          "Icon": "textflip_16.png",
-          "Large": false
+          "Label": "Profile Views",
+          "Command": "EGPROFILEVIEWSSETTINGS",
+          "Tooltip": "Create 750-foot gas main profile views with crossing pipes",
+          "Icon": "egprofileviews_32.png"
         },
         {
-          "Label": "Curve Fit",
-          "Command": "CURVEFITSETTINGS",
-          "Icon": "curvefit_16.png",
-          "Large": false
+          "Label": "Crossing Pipes",
+          "Command": "EGXINGPIPESSETTINGS",
+          "Tooltip": "Generate existing utility crossing pipes where gas alignments cross xref utilities",
+          "Icon": "egxingpipes_32.png"
+        },
+        {
+          "Label": "Crossing Labels",
+          "Command": "EGXINGLABELSSETTINGS",
+          "Tooltip": "Label crossing pipes in profile views with crossing pipe profile labels and leaders",
+          "Icon": "egxinglabels_32.png"
+        },
+        {
+          "Label": "Surface Trace",
+          "Command": "EGSURFTRACESETTINGS",
+          "Tooltip": "Trace existing ground under pavement and sidewalk in profile views and export quantities",
+          "Icon": "egsurftrace_32.png"
         }
       ]
     }

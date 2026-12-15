@@ -13,7 +13,7 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
 
 [assembly: ExtensionApplication(typeof(KHARibbon.RibbonApp))]
 [assembly: CommandClass(typeof(KHARibbon.RibbonCommands))]
-[assembly: CommandClass(typeof(KHARibbon.RwLabelCommand))]
+[assembly: CommandClass(typeof(KHARibbon.AutoLabelCommand))]
 [assembly: CommandClass(typeof(KHARibbon.KHAUpdateCommand))]
 
 namespace KHARibbon

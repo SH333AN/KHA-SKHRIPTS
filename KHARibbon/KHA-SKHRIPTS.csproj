@@ -1,6 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<TargetFramework>net10.0-windows</TargetFramework>
+		<!-- Project renamed to KHA-SKHRIPTS; the DLL and the code namespace keep the KHARibbon name (the bundle loads KHARibbon.dll) -->
+		<AssemblyName>KHARibbon</AssemblyName>
+		<RootNamespace>KHARibbon</RootNamespace>
 		<UseWPF>true</UseWPF>
 		<UseWindowsForms>true</UseWindowsForms>
 		<Nullable>enable</Nullable>
@@ -28,6 +31,15 @@
 		</Reference>
 		<Reference Include="ManagedMapApi">
 			<HintPath>$(AcadDir)\Map\ManagedMapApi.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<!-- Civil 3D API (alignments, surfaces, profiles) - used by EGPROFILES -->
+		<Reference Include="AeccDbMgd">
+			<HintPath>$(AcadDir)\C3D\AeccDbMgd.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="AecBaseMgd">
+			<HintPath>$(AcadDir)\ACA\AecBaseMgd.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
 	</ItemGroup>

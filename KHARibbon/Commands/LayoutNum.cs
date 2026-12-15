@@ -305,7 +305,7 @@ namespace KHARibbon
         public string ExistingNumberPattern { get; set; } = DefaultPattern;
 
         // ---------- Exclusions ----------
-        [Category("3. Exclusions"), DisplayName("Excluded Layouts"), Description("Layouts that keep their name and are not counted. Separate names with commas, e.g. Cover Sheet, Template. Matches the name with or without its number prefix. Not case-sensitive. Blank = none.")]
+        [Category("3. Exclusions"), DisplayName("Excluded Layouts"), ListSetting(ItemName = "Layout"), Description("Layouts that keep their name and are not counted. Separate names with commas, e.g. Cover Sheet, Template. Matches the name with or without its number prefix. Not case-sensitive. Blank = none.")]
         public string ExcludedLayouts { get; set; } = "";
 
         // ---------- Prompt Defaults (shown with the shared Prompt User / Ask For Preset) ----------

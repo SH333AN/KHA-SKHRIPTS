@@ -1707,7 +1707,8 @@ namespace KHARibbon
         public bool AutoOpenAddressFile { get; set; } = false;
 
         [Category("1. Address File"), DisplayName("Address Folder"),
-         Description("Folder that holds the address file, e.g. C:\\Projects\\Addresses or a network path. Blank = the drawing's folder. A relative folder is relative to the drawing. %USERPROFILE%-style variables work")]
+         FolderPath,
+         Description("Folder that holds the address file. Click Browse... to pick it, or type it: e.g. C:\\Projects\\Addresses or a network path. Blank = the drawing's folder. A relative folder is relative to the drawing. %USERPROFILE%-style variables work")]
         public string AddressFolder { get; set; } = "";
 
         [Category("1. Address File"), DisplayName("Address File Name"),
@@ -1728,6 +1729,7 @@ namespace KHARibbon
         public string RowLayer { get; set; } = "C-ROW";
 
         [Category("2. Layers"), DisplayName("Source Layers"),
+         ListSetting(ItemName = "Layer"),
          Description("Address text layers searched (comma separated)")]
         public string SourceLayers { get; set; } = "C-ANNO-NOSERV-AFFECTED, C-ANNO-NOSERV";
 
@@ -1737,6 +1739,7 @@ namespace KHARibbon
         public bool IncludeMPolygons { get; set; } = true;
 
         [Category("3. MPolygons"), DisplayName("MPolygon Layers"),
+         ListSetting(ItemName = "Layer"),
          Description("MPolygon parcel layers (comma separated, xref prefixes OK)")]
         public string MPolygonLayers { get; set; } = "C-ROW, C-PROP-LINE";
 

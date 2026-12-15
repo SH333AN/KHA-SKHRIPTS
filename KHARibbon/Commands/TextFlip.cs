@@ -634,7 +634,7 @@ namespace KHARibbon
         [Category("1. Scope"), DisplayName("Skip Locked Layers"), Description("False = also fix text on locked layers.")]
         public bool SkipLockedLayers { get; set; } = true;
 
-        [Category("1. Scope"), DisplayName("Exclude Layers"), Description("Text on these layers is skipped by auto-correct (auto and whole page). Manual mode ignores this list. Separate layers with commas, e.g. TEXT-NOTES, G-ANNO-TTLB, *|C-ANNO*. Wildcards: * = any characters, ? = one character. Not case-sensitive. Blank = no layers excluded.")]
+        [Category("1. Scope"), DisplayName("Exclude Layers"), ListSetting(ItemName = "Layer"), Description("Text on these layers is skipped by auto-correct (auto and whole page). Manual mode ignores this list. Separate layers with commas, e.g. TEXT-NOTES, G-ANNO-TTLB, *|C-ANNO*. Wildcards: * = any characters, ? = one character. Not case-sensitive. Blank = no layers excluded.")]
         public string ExcludeLayers { get; set; } = "";
 
         // ---------- Object types ----------

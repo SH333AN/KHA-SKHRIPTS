@@ -462,13 +462,14 @@ namespace KHARibbon
         //   - Pre-filled (and selected) with the last sequence, so Enter runs it straight away.
         //   - Typing filters the list by keyword: every word must be in the sequence name,
         //     one of its commands, or one of its presets. Name matches are listed first.
-        //   - Up / Down move through the list, Enter (or a double-click) picks, Esc cancels.
+        //   - Up / Down move through the list, Enter (or a click on a sequence) picks, Esc cancels.
+        //     The row under the mouse is highlighted, so the list works like a menu.
         // Returns the chosen sequence, or null if cancelled.
         static KhaSequence PickSequenceByTyping(List<KhaSequence> saved, string lastName)
         {
             const int Width = 400, RowHeight = 18, MaxRows = 10;
 
-            using var form = new Form
+            using var form = new KhaForm
             {
                 FormBorderStyle = FormBorderStyle.None,
                 StartPosition = FormStartPosition.Manual,
@@ -555,7 +556,7 @@ namespace KHARibbon
                 hint.Text = shown.Count == 0
                     ? "No sequence matches \"" + box.Text.Trim() + "\""
                     : (words.Length == 0 ? saved.Count + " sequence(s)" : shown.Count + " of " + saved.Count + " match") +
-                      "   -  Enter = run, Esc = cancel";
+                      "   -  Click or Enter = run, Esc = cancel";
                 list.Invalidate();
             }
 
@@ -610,34 +611,77 @@ namespace KHARibbon
                     e.Handled = e.SuppressKeyPress = true;
                 }
             };
-            list.DoubleClick += (s, e) => Pick();
+            // Click a sequence to run it; the row under the mouse is highlighted like a menu
+            list.Cursor = Cursors.Hand;
+            list.MouseMove += (s, e) =>
+            {
+                int i = list.IndexFromPoint(e.Location);
+                if (i >= 0 && i < shown.Count && i != list.SelectedIndex) list.SelectedIndex = i;
+            };
+            list.MouseClick += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                int i = list.IndexFromPoint(e.Location);
+                if (i < 0 || i >= shown.Count) return;       // clicked below the last row
+                list.SelectedIndex = i;
+                Pick();
+            };
             list.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { Pick(); e.Handled = true; } };
             form.KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.Escape) { form.DialogResult = DialogResult.Cancel; e.Handled = true; }
             };
 
-            // Open next to the cursor (where the dynamic-input prompt would be), kept on screen
+            // Open near the cursor (where the dynamic-input prompt would be): just below and to the
+            // right of it, not under it. Near the right or bottom edge of the screen it flips to the
+            // left of / above the cursor instead, so it always stays on screen and clear of the cursor.
+            const int Gap = 24;
             Point at = Cursor.Position;
             Rectangle area = Screen.FromPoint(at).WorkingArea;
-            form.Load += (s, e) =>
+            void PlaceNearCursor()
             {
-                int x = Math.Min(Math.Max(area.Left, at.X + 16), area.Right - form.Width);
-                int y = Math.Min(Math.Max(area.Top, at.Y + 16), area.Bottom - form.Height);
+                int x = at.X + Gap;
+                if (x + form.Width > area.Right) x = at.X - Gap - form.Width;
+                int y = at.Y + Gap;
+                if (y + form.Height > area.Bottom) y = at.Y - Gap - form.Height;
+                x = Math.Max(area.Left, Math.Min(x, area.Right - form.Width));
+                y = Math.Max(area.Top, Math.Min(y, area.Bottom - form.Height));
                 form.Location = new Point(x, y);
-            };
+            }
+            form.Load += (s, e) => PlaceNearCursor();
 
             bool ready = false;
             form.Shown += (s, e) =>
             {
+                PlaceNearCursor();                // again, in case AutoCAD moved the window while showing it
                 box.Focus();
                 box.SelectAll();                  // typing replaces the pre-filled name
                 ready = true;
             };
-            // clicking away from the prompt cancels it
-            form.Deactivate += (s, e) => { if (ready && !form.IsDisposed) form.DialogResult = DialogResult.Cancel; };
+            // Clicking away from the prompt cancels it. Not once a sequence has been picked: the
+            // window loses focus while it closes after a pick, and that must not undo the pick.
+            form.Deactivate += (s, e) =>
+            {
+                if (ready && result == null && !form.IsDisposed) form.DialogResult = DialogResult.Cancel;
+            };
 
-            return AcApp.ShowModalDialog(form) == DialogResult.OK ? result : null;
+            // Owned by the AutoCAD window (like the builder), so focus returns to AutoCAD when it closes.
+            // persist: false - otherwise AutoCAD restores the window's last saved position (top left)
+            AcApp.ShowModalDialog(new AcadWindowOwner(AcApp.MainWindow.Handle), form, false);
+
+            // Give the keyboard and mouse back to the drawing, so the steps' prompts and picks work
+            if (result != null)
+            {
+                try { Autodesk.AutoCAD.Internal.Utils.SetFocusToDwgView(); } catch { }
+            }
+            return result;                                 // null if cancelled (Esc or clicked away)
+        }
+
+        // Wraps the AutoCAD main window handle so it can own a WinForms window
+        sealed class AcadWindowOwner : IWin32Window
+        {
+            public AcadWindowOwner(IntPtr handle) { Handle = handle; }
+            public IntPtr Handle { get; }
         }
 
         // ---------------- Run ----------------
@@ -694,7 +738,7 @@ namespace KHARibbon
             KhaSequence working = KhaSequenceStore.LoadLast();
             List<string> commandNames = SequenceRegistry.Commands.Select(c => c.Name).ToList();
 
-            using var form = new Form
+            using var form = new KhaForm
             {
                 Text = "KHA Command Sequence",
                 Size = new Size(1440, 520),
@@ -708,13 +752,14 @@ namespace KHARibbon
             // ---- Top bar: saved sequences ----
             var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 38, Padding = new Padding(5), WrapContents = false };
             var seqLabel = new Label { Text = "Sequence:", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
-            var seqNameBox = new TextBox { ReadOnly = true, Width = 240, BackColor = SystemColors.Window, Margin = new Padding(3, 5, 3, 3) };
+            var seqNameBox = new KhaDisplayBox { Width = 240, Margin = new Padding(3, 5, 3, 3) };   // display only: can't be selected or typed in
             var browseSeq = new Button { Text = "Browse...", Width = 75 };
+            var newSeq = new Button { Text = "New Sequence", Width = 100 };
             var saveSeq = new Button { Text = "Save Sequence", Width = 105 };
             var deleteSeq = new Button { Text = "Delete Sequence", Width = 110, Enabled = false };
             var exportSeq = new Button { Text = "Export Sequence", Width = 110 };
             var importSeq = new Button { Text = "Import Sequence", Width = 110 };
-            top.Controls.AddRange(new Control[] { seqLabel, seqNameBox, browseSeq, saveSeq, deleteSeq, exportSeq, importSeq });
+            top.Controls.AddRange(new Control[] { seqLabel, seqNameBox, browseSeq, newSeq, saveSeq, deleteSeq, exportSeq, importSeq });
 
             // ---- Step grid ----
             var grid = new DataGridView
@@ -777,6 +822,64 @@ namespace KHARibbon
             });
             foreach (DataGridViewColumn c in grid.Columns) c.SortMode = DataGridViewColumnSortMode.NotSortable;
 
+            // Command and Settings Preset are light yellow (the columns you fill in), like the settings window.
+            // The Browse... button sits inside the Command column and the Edit Preset button inside the
+            // Settings Preset column: same yellow, no divider between them, and one heading across both.
+            Color inputBack = Color.FromArgb(255, 255, 210);
+            foreach (string name in new[] { "Command", "Browse", "Preset", "Edit" })
+                grid.Columns[name].DefaultCellStyle.BackColor = inputBack;
+
+            // Selected step: a blue outline around the row instead of a blue fill.
+            // Selected cells keep their normal colours; RowPostPaint draws the outline.
+            foreach (DataGridViewColumn c in grid.Columns)
+            {
+                Color back = c.DefaultCellStyle.BackColor.IsEmpty ? SystemColors.Window : c.DefaultCellStyle.BackColor;
+                Color fore = c.DefaultCellStyle.ForeColor.IsEmpty ? SystemColors.WindowText : c.DefaultCellStyle.ForeColor;
+                c.DefaultCellStyle.SelectionBackColor = back;
+                c.DefaultCellStyle.SelectionForeColor = fore;
+            }
+            grid.RowPostPaint += (s, e) =>
+            {
+                if (!grid.Rows[e.RowIndex].Selected) return;
+                int width = Math.Min(grid.Columns.GetColumnsWidth(DataGridViewElementStates.Visible) - grid.HorizontalScrollingOffset,
+                                     e.RowBounds.Width);
+                var r = new Rectangle(e.RowBounds.X + 1, e.RowBounds.Y + 1, width - 3, e.RowBounds.Height - 3);
+                using (var pen = new Pen(SystemColors.Highlight, 2f))
+                    e.Graphics.DrawRectangle(pen, r);
+            };
+            grid.SelectionChanged += (s, e) => grid.Invalidate();   // clear the outline from the old row
+
+            int commandCol = grid.Columns["Command"].Index, browseCol = grid.Columns["Browse"].Index;
+            int presetCol = grid.Columns["Preset"].Index, editCol = grid.Columns["Edit"].Index;
+            grid.CellPainting += (s, e) =>
+            {
+                bool isMain = e.ColumnIndex == commandCol || e.ColumnIndex == presetCol;      // text part
+                bool isButton = e.ColumnIndex == browseCol || e.ColumnIndex == editCol;       // its button part
+                if (e.RowIndex >= 0)
+                {
+                    if (isMain)
+                        e.AdvancedBorderStyle.Right = DataGridViewAdvancedCellBorderStyle.None;
+                    return;
+                }
+                if (e.RowIndex == -1 && (isMain || isButton))
+                {
+                    Rectangle r = e.CellBounds;
+                    e.Graphics.FillRectangle(SystemBrushes.Window, r);
+                    using (var pen = new Pen(grid.GridColor))
+                    {
+                        e.Graphics.DrawLine(pen, r.Left, r.Bottom - 1, r.Right - 1, r.Bottom - 1);
+                        if (isButton)
+                            e.Graphics.DrawLine(pen, r.Right - 1, r.Top, r.Right - 1, r.Bottom - 1);
+                    }
+                    if (isMain)
+                        TextRenderer.DrawText(e.Graphics, grid.Columns[e.ColumnIndex].HeaderText,
+                            grid.ColumnHeadersDefaultCellStyle.Font ?? grid.Font,
+                            new Rectangle(r.X + 4, r.Y, r.Width - 4, r.Height), SystemColors.ControlText,
+                            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                    e.Handled = true;
+                }
+            };
+
             DataGridViewComboBoxCell NewCombo() => new DataGridViewComboBoxCell
             {
                 DisplayStyle = DataGridViewComboBoxDisplayStyle.DropDownButton,
@@ -795,8 +898,32 @@ namespace KHARibbon
                 row.Cells["Description"].ToolTipText = info == null ? d : info.Name + " - " + d;
             }
 
+            // A step added with Add Step has no command yet: it shows "Select command" (grey)
+            // until one is picked with Browse...
+            const string SelectCommandText = "Select command";
+            bool NoCommand(DataGridViewRow row) => string.IsNullOrWhiteSpace(row.Cells["Command"].Value as string);
+            grid.CellFormatting += (s, e) =>
+            {
+                if (e.RowIndex < 0 || e.ColumnIndex != commandCol) return;
+                if (!string.IsNullOrWhiteSpace(e.Value as string)) return;
+                e.Value = SelectCommandText;
+                e.CellStyle.ForeColor = SystemColors.GrayText;
+                e.CellStyle.SelectionForeColor = SystemColors.GrayText;          // selection is an outline, not a fill
+                e.FormattingApplied = true;
+            };
+
             void SetPresetCell(DataGridViewRow row, string want)
             {
+                if (NoCommand(row))
+                {
+                    row.Cells["Description"].Value = "Click Browse... to choose the command for this step";
+                    row.Cells["Description"].ToolTipText = "";
+                    row.Cells["PromptUser"].Value = CheckState.Indeterminate;
+                    row.Cells["PromptUser"].ReadOnly = true;
+                    row.Cells["Preset"] = new DataGridViewTextBoxCell { Value = "" };
+                    row.Cells["Preset"].ReadOnly = true;
+                    return;
+                }
                 SequenceCommandInfo info = SequenceRegistry.Find(row.Cells["Command"].Value as string);
                 SetDescription(row, info);
                 // Prompt User only applies to commands that have settings
@@ -835,7 +962,7 @@ namespace KHARibbon
                 string cmd = SequenceRegistry.Find(st.Command)?.Name;
                 if (cmd == null && !string.IsNullOrWhiteSpace(st.Command)) cmd = st.Command;   // unknown name: keep it, shown as "not found"
                 loadingRow = true;                                  // don't let this set reset the preset below
-                row.Cells["Command"].Value = cmd ?? commandNames[0];
+                row.Cells["Command"].Value = cmd ?? "";               // blank = "Select command"
                 loadingRow = false;
                 SetPresetCell(row, st.Preset);
             }
@@ -916,6 +1043,12 @@ namespace KHARibbon
                 if (e.RowIndex < 0 || e.ColumnIndex != grid.Columns["Edit"].Index) return;
                 grid.EndEdit();
                 DataGridViewRow row = grid.Rows[e.RowIndex];
+                if (NoCommand(row))
+                {
+                    MessageBox.Show(form, "Select a command for this step first (Browse...).",
+                        "Edit Preset", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
                 SequenceCommandInfo info = SequenceRegistry.Find(row.Cells["Command"].Value as string);
                 if (info?.SettingsType == null)
                 {
@@ -951,6 +1084,22 @@ namespace KHARibbon
                 }
             };
 
+            // Before Run / Save / Export: every step needs a command. Selects the first blank step.
+            bool AllStepsHaveCommands(string title)
+            {
+                foreach (DataGridViewRow row in grid.Rows)
+                {
+                    if (!NoCommand(row)) continue;
+                    grid.ClearSelection();
+                    row.Selected = true;
+                    grid.CurrentCell = row.Cells["Command"];
+                    MessageBox.Show(form, "Step " + (row.Index + 1) + " has no command.\n\nClick Browse... on that step to select one, or remove the step.",
+                        title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return false;
+                }
+                return true;
+            }
+
             // ---- Side buttons: edit steps ----
             var side = new FlowLayoutPanel
             {
@@ -965,6 +1114,13 @@ namespace KHARibbon
             var moveDown = new Button { Text = "Move Down", Width = 105 };
             side.Controls.AddRange(new Control[] { addStep, removeStep, moveUp, moveDown });
 
+            // Side column: the step buttons on top, the Help button (with the duck) at the bottom
+            side.Dock = DockStyle.Fill;
+            var sideHost = new Panel { Dock = DockStyle.Right, Width = 120 };
+            var duckIcon = KhaIcons.Load("duck_64.png");          // Icons\duck_64.png, shown on the Help button
+            if (duckIcon != null) form.FormClosed += (s, e) => duckIcon.Dispose();
+            sideHost.Controls.Add(side);
+
             int SelectedIndex() => grid.CurrentRow?.Index ?? -1;
 
             addStep.Click += (s, e) =>
@@ -972,7 +1128,7 @@ namespace KHARibbon
                 grid.EndEdit();
                 var steps = ReadSteps();
                 int at = SelectedIndex() >= 0 ? SelectedIndex() + 1 : steps.Count;
-                steps.Insert(at, new SequenceStep { Command = commandNames[0] });
+                steps.Insert(at, new SequenceStep { Command = "" });    // blank until a command is picked
                 FillGrid(steps, at);
             };
             removeStep.Click += (s, e) =>
@@ -1016,12 +1172,7 @@ namespace KHARibbon
                 WrapContents = false,
                 Padding = new Padding(5, 0, 5, 0)
             };
-            var commandLabel = new Label
-            {
-                Text = "Command | KHASEQUENCE",
-                AutoSize = true,
-                Margin = new Padding(5, 12, 8, 0)            // vertically centred in the 40 px bar
-            };
+            var commandLabel = KhaCommandLabel.Create("KHASEQUENCE", form);   // "Command | KHASEQUENCE", name in bold blue
             var close = new Button { Text = "Close", DialogResult = DialogResult.Cancel };
             var run = new Button { Text = "Run", Width = 80, Margin = new Padding(3, 8, 3, 3) };
             var runTip = new ToolTip();
@@ -1031,15 +1182,30 @@ namespace KHARibbon
                 Text = "Stop if a step fails",
                 AutoSize = true,
                 Checked = working.StopOnError,
-                Margin = new Padding(10, 8, 10, 3)
+                Margin = new Padding(10, 12, 10, 0)          // vertically centred next to Run
             };
-            var help = new Button { Text = "Help", Width = 70 };
+            // Help button at the bottom of the side column, with the duck on it above the word Help
+            var help = new Button
+            {
+                Text = "Help",
+                Width = 105,
+                Height = duckIcon != null ? 104 : 26,
+                Location = new Point(8, 4),
+                Image = duckIcon,
+                ImageAlign = ContentAlignment.MiddleCenter,
+                TextAlign = ContentAlignment.MiddleCenter,
+                TextImageRelation = TextImageRelation.ImageAboveText
+            };
             help.Click += (s, e) => ShowHelp(form);
-            // Right side, RightToLeft: displays as [Help] [x Stop if a step fails] [Close]
-            bottom.Controls.AddRange(new Control[] { close, stopOnError, help });
-            // Left side: [Command | KHASEQUENCE] [Run]
+            var helpRow = new Panel { Dock = DockStyle.Bottom, Height = help.Height + 8 };
+            helpRow.Controls.Add(help);
+            sideHost.Controls.Add(helpRow);   // added after the step buttons, so it docks at the bottom
+            // Right side of the bottom bar: [Close]
+            bottom.Controls.Add(close);
+            // Left side: [Command | KHASEQUENCE] [Run] [x Stop if a step fails]
             leftPanel.Controls.Add(commandLabel);
             leftPanel.Controls.Add(run);
+            leftPanel.Controls.Add(stopOnError);
             bottomBar.Controls.Add(bottom);
             bottomBar.Controls.Add(leftPanel);               // added last so it docks first, at the far left
 
@@ -1079,6 +1245,19 @@ namespace KHARibbon
                 LoadCurrent();
             };
 
+            // New Sequence: empty grid, "-- New Sequence --" in the box (saved sequences are not touched)
+            newSeq.Click += (s, e) =>
+            {
+                grid.EndEdit();
+                if (grid.Rows.Count > 0 &&
+                    MessageBox.Show(form, "Start a new, empty sequence?\n\nSteps that are not saved will be cleared.",
+                        "New Sequence", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
+                    return;
+                grid.CancelEdit();
+                RefreshSeqBox(null);
+                LoadCurrent();
+            };
+
             saveSeq.Click += (s, e) =>
             {
                 if (!grid.EndEdit()) return;
@@ -1089,6 +1268,7 @@ namespace KHARibbon
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
+                if (!AllStepsHaveCommands("Save Sequence")) return;
                 string suggested = CurrentName().Length > 0 ? CurrentName()
                                  : !string.IsNullOrWhiteSpace(working.Name) ? working.Name
                                  : "Sequence " + (saved.Count + 1);
@@ -1149,6 +1329,7 @@ namespace KHARibbon
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
+                if (!AllStepsHaveCommands("Export Sequence")) return;
                 string seqName = CurrentName().Length > 0 ? CurrentName()
                                : !string.IsNullOrWhiteSpace(working.Name) ? working.Name : "";
                 if (seqName.Length == 0)
@@ -1306,6 +1487,7 @@ namespace KHARibbon
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
+                if (!AllStepsHaveCommands("Run Sequence")) return;
                 result = new KhaSequence
                 {
                     Name = CurrentName(),
@@ -1316,7 +1498,7 @@ namespace KHARibbon
             };
 
             form.Controls.Add(grid);
-            form.Controls.Add(side);
+            form.Controls.Add(sideHost);
             form.Controls.Add(top);
             form.Controls.Add(bottomBar);
             form.FormClosed += (s, e) => runTip.Dispose();
@@ -1372,12 +1554,14 @@ namespace KHARibbon
             "   - Start typing to search. The matching sequences drop down below the\r\n" +
             "     box: every word you type must be in the sequence name, one of its\r\n" +
             "     commands or one of its presets. Name matches are listed first.\r\n" +
-            "   - Up / Down move through the list, Enter (or a double-click) runs the\r\n" +
-            "     highlighted sequence, Esc or clicking away cancels.\r\n" +
+            "   - Click a sequence in the list to run it (the row under the mouse is\r\n" +
+            "     highlighted), or use Up / Down and press Enter. Esc or clicking away\r\n" +
+            "     cancels.\r\n" +
             "\r\n" +
             "SEQUENCES (top bar):\r\n" +
             "   - The Sequence box shows the sequence that is loaded (-- New Sequence --\r\n" +
-            "     when none). Click Browse... next to it to pick a saved sequence.\r\n" +
+            "     when none). Click Browse... next to it to pick a saved sequence, or\r\n" +
+            "     New Sequence to start an empty one (saved sequences are not changed).\r\n" +
             "   - In the Browse window, type to filter by sequence name, command or\r\n" +
             "     preset. Double-click a sequence (or select it and press Enter / Select)\r\n" +
             "     to load it. New Sequence starts an empty one. Cancel changes nothing.\r\n" +
@@ -1444,38 +1628,8 @@ namespace KHARibbon
             "   - Use it to share a sequence and its presets with coworkers.\r\n" +
             "   - Close the file in Excel before importing or re-exporting it.";
 
-        static void ShowHelp(IWin32Window owner)
-        {
-            using var dlg = new Form
-            {
-                Text = "KHA Command Sequence Help",
-                StartPosition = FormStartPosition.CenterParent,
-                Size = new Size(620, 560),
-                MinimumSize = new Size(450, 300),
-                MinimizeBox = false,
-                MaximizeBox = false,
-                ShowInTaskbar = false
-            };
-            var box = new TextBox
-            {
-                Dock = DockStyle.Fill,
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                BackColor = SystemColors.Window,
-                Font = new Font("Consolas", 9.5f),
-                Text = HelpText
-            };
-            var closeBtn = new Button { Text = "Close", DialogResult = DialogResult.OK };
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(5) };
-            bar.Controls.Add(closeBtn);
-            dlg.Controls.Add(box);
-            dlg.Controls.Add(bar);
-            dlg.AcceptButton = closeBtn;
-            dlg.CancelButton = closeBtn;
-            dlg.Shown += (s, e) => { box.SelectionLength = 0; closeBtn.Focus(); };
-            dlg.ShowDialog(owner);
-        }
+        static void ShowHelp(IWin32Window owner) =>
+            KhaHelpView.Show(owner, "KHA Command Sequence Help", HelpText, new Size(640, 600));
 
         // ---- Browse: keyword search for a command ----
         // Returns the picked command name, or null if cancelled.
@@ -1483,7 +1637,7 @@ namespace KHARibbon
         {
             List<SequenceCommandInfo> all = SequenceRegistry.Commands;
 
-            using var dlg = new Form
+            using var dlg = new KhaForm
             {
                 Text = "Browse KHA Commands",
                 StartPosition = FormStartPosition.CenterParent,
@@ -1601,7 +1755,7 @@ namespace KHARibbon
         // Returns the sequence name, "" for a new (empty) sequence, or null if cancelled.
         static string BrowseSequences(IWin32Window owner, List<KhaSequence> saved, string current)
         {
-            using var dlg = new Form
+            using var dlg = new KhaForm
             {
                 Text = "Browse Sequences",
                 StartPosition = FormStartPosition.CenterParent,
@@ -1726,7 +1880,7 @@ namespace KHARibbon
         static string PromptName(IWin32Window owner, string suggested,
                                  string title = "Save Sequence", string okText = "Save")
         {
-            using var dlg = new Form
+            using var dlg = new KhaForm
             {
                 Text = title,
                 FormBorderStyle = FormBorderStyle.FixedDialog,

@@ -14,7 +14,7 @@
 //     }
 //
 // Everything below is shared and comes for free:
-//   - "Prompt Defaults" options (Prompt User, Ask For Preset) - always the last section
+//   - "Prompt Defaults" options (Prompt User, Ask For Preset) - always the first section
 //   - Load / save of the settings file (%APPDATA%\KHARibbon\<FileKey>Settings.json)
 //   - Presets (no limit) in %APPDATA%\KHARibbon\<FileKey>Presets.json
 //   - ForRun(): handles the Ask For Preset command-line prompt for the command
@@ -40,10 +40,17 @@ namespace KHARibbon
         // ---------- Identity (each command overrides these) ----------
         [JsonIgnore] public abstract string CommandName { get; }      // e.g. "TEXTFLIP"
         [JsonIgnore] public abstract string FileKey { get; }          // e.g. "TextFlip"
+        // FileKey the command used before a rename (null = never renamed). If the new settings or
+        // presets file does not exist yet, the old one is copied to the new name the first time.
+        [JsonIgnore] public virtual string PreviousFileKey => null;
         [JsonIgnore] public abstract string WindowTitle { get; }      // e.g. "Text Flipper Settings"
         [JsonIgnore] public virtual string HelpText => "";            // command-specific part of Help
         [JsonIgnore] public virtual int WindowWidth => 940;
         [JsonIgnore] public virtual int WindowHeight => 540;
+
+        // Categories (exactly as written in [Category], e.g. "1. Layers") that start folded in
+        // the settings window - use it for set-once sections. The user can unfold them.
+        [JsonIgnore] public virtual string[] StartCollapsed => Array.Empty<string>();
 
         // Return a command-specific description for a shared option (e.g. Prompt User), or null.
         public virtual string DescriptionFor(string propertyName) => null;
@@ -72,8 +79,22 @@ namespace KHARibbon
             set => _current = value;          // in memory only (used by KHASEQUENCE)
         }
 
+        // After a rename: copy <PreviousFileKey><suffix> to the new file name once (nothing is deleted)
+        static void CarryOver(string newPath, string suffix)
+        {
+            try
+            {
+                string old = Proto.PreviousFileKey;
+                if (string.IsNullOrWhiteSpace(old) || File.Exists(newPath)) return;
+                string oldPath = Path.Combine(Folder, old + suffix);
+                if (File.Exists(oldPath)) File.Copy(oldPath, newPath);
+            }
+            catch { }
+        }
+
         static T Load()
         {
+            CarryOver(FilePath, "Settings.json");
             try
             {
                 if (File.Exists(FilePath))
@@ -95,6 +116,7 @@ namespace KHARibbon
         // ---------- Presets (no limit) ----------
         public static List<KhaPreset<T>> LoadPresets()
         {
+            CarryOver(PresetPath, "Presets.json");
             try
             {
                 if (File.Exists(PresetPath))
